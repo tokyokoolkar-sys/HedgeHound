@@ -1,0 +1,6 @@
+# Konfigurasi Redocly CLI untuk docs/api/openapi.yaml.
+# Server lokal (localhost:8080) dipakai selama praktikum, jadi aturan
+# no-server-example.com dimatikan.
+extends: [recommended]
+rules:
+  no-server-example.com: off

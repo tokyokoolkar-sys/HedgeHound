@@ -143,6 +143,7 @@ async function main() {
     { id: "seed-ticket-eth", symbol: "ETH", side: "short" as const, notionalUsd: 1500, leverage: 1.5, holdHours: 24, note: "calmer spread" },
     { id: "seed-ticket-sol", symbol: "SOL", side: "long" as const, notionalUsd: 800, leverage: 1, holdHours: 48, note: "history still building" },
     { id: "seed-ticket-wif", symbol: "WIF", side: "short" as const, notionalUsd: 500, leverage: 1, holdHours: 16, note: null },
+    { id: "seed-ticket-xrp", symbol: "XRP", side: "long" as const, notionalUsd: 1000, leverage: 1, holdHours: 24, note: null },
   ]
 
   for (const ticket of tickets) {

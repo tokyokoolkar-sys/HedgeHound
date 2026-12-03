@@ -1,0 +1,352 @@
+openapi: 3.1.0
+info:
+  title: Katalog Tiket Paper API
+  version: 0.3.0
+  description: API tiket paper Phase 0. Semua galat memakai Problem Details (RFC 9457).
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Server lokal (dev) yang dipakai selama praktikum.
+
+# Tidak ada autentikasi pada tahap ini; autentikasi menyusul di modul berikutnya.
+security: []
+
+paths:
+  /paper-tickets:
+    get:
+      summary: Daftar tiket paper dengan paginasi
+      operationId: daftarTiket
+      parameters:
+        - name: halaman
+          in: query
+          required: false
+          description: Nomor halaman, mulai dari 1. Hanya digit desimal.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100000
+            default: 1
+        - name: batas
+          in: query
+          required: false
+          description: Jumlah tiket per halaman.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+        - name: side
+          in: query
+          required: false
+          description: Saring tiket berdasarkan arah posisi.
+          schema:
+            type: string
+            enum: [long, short]
+      responses:
+        "200":
+          description: Daftar tiket beserta metadata paginasi.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DaftarTiket"
+        "400":
+          $ref: "#/components/responses/Problem"
+
+    post:
+      summary: Membuat tiket paper baru
+      operationId: buatTiket
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaperTicketBaru"
+      responses:
+        "201":
+          description: Tiket paper berhasil dibuat.
+          headers:
+            Location:
+              description: URI relatif tiket yang baru dibuat, misalnya /api/v1/paper-tickets/{id}.
+              schema:
+                type: string
+                format: uri-reference
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaperTicket"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+
+  /paper-tickets/{id}:
+    parameters:
+      - $ref: "#/components/parameters/IdTiket"
+    get:
+      summary: Detail satu tiket paper
+      operationId: ambilTiket
+      responses:
+        "200":
+          description: Detail tiket paper.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaperTicket"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+
+    patch:
+      summary: Mengubah sebagian field tiket
+      operationId: ubahTiket
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaperTicketUbah"
+      responses:
+        "200":
+          description: Tiket paper setelah diubah.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaperTicket"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+
+    delete:
+      summary: Menghapus tiket paper
+      operationId: hapusTiket
+      responses:
+        "204":
+          description: Tiket paper berhasil dihapus. Tidak ada body.
+        "400":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+
+  /paper-tickets/{id}/outcome:
+    parameters:
+      - $ref: "#/components/parameters/IdTiket"
+    get:
+      summary: Hasil (outcome) satu tiket
+      operationId: ambilHasil
+      responses:
+        "200":
+          description: Hasil tiket. Data bernilai null jika hasil belum ada.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    anyOf:
+                      - $ref: "#/components/schemas/PaperOutcome"
+                      - type: "null"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+
+components:
+  parameters:
+    IdTiket:
+      name: id
+      in: path
+      required: true
+      description: Id tiket paper.
+      schema:
+        type: string
+        pattern: "^[A-Za-z0-9_-]{1,64}$"
+
+  schemas:
+    PaperTicketBaru:
+      type: object
+      description: Badan permintaan untuk membuat tiket paper baru.
+      required: [symbol, side, notionalUsd, leverage, holdHours, confirmPaper]
+      properties:
+        symbol:
+          type: string
+          minLength: 2
+          maxLength: 8
+          pattern: "^[A-Z0-9]+$"
+          description: Kode koin, misalnya BTC atau ETH. Spasi di awal dan akhir dibuang sebelum validasi.
+        side:
+          type: string
+          enum: [long, short]
+        notionalUsd:
+          type: number
+          minimum: 1
+          maximum: 10000
+        leverage:
+          type: number
+          enum: [1, 1.5, 2]
+        holdHours:
+          type: integer
+          minimum: 8
+          maximum: 168
+          multipleOf: 8
+        note:
+          type: string
+          maxLength: 140
+          description: Catatan opsional. Boleh string kosong. Karakter NUL (\u0000) ditolak.
+        confirmPaper:
+          type: boolean
+          enum: [true]
+          description: Harus true. Ini gerbang paper-only Phase 0.
+
+    PaperTicketUbah:
+      type: object
+      description: >-
+        Badan permintaan untuk mengubah sebagian field tiket. Minimal satu field
+        harus dikirim. Field yang tidak dikenal diabaikan; body yang hanya berisi
+        field tak dikenal dijawab 422.
+      properties:
+        symbol:
+          type: string
+          minLength: 2
+          maxLength: 8
+          pattern: "^[A-Z0-9]+$"
+          description: Kode koin. Spasi di awal dan akhir dibuang sebelum validasi.
+        side:
+          type: string
+          enum: [long, short]
+        notionalUsd:
+          type: number
+          minimum: 1
+          maximum: 10000
+        leverage:
+          type: number
+          enum: [1, 1.5, 2]
+        holdHours:
+          type: integer
+          minimum: 8
+          maximum: 168
+          multipleOf: 8
+        note:
+          type: string
+          maxLength: 140
+          description: Karakter NUL (\u0000) ditolak.
+
+    PaperTicket:
+      type: object
+      description: Satu tiket paper.
+      required: [id, symbol, side, notionalUsd, leverage, holdHours, note, createdAt]
+      properties:
+        id:
+          type: string
+        symbol:
+          type: string
+          minLength: 2
+          maxLength: 8
+          pattern: "^[A-Z0-9]+$"
+        side:
+          type: string
+          enum: [long, short]
+        notionalUsd:
+          type: number
+          minimum: 1
+          maximum: 10000
+        leverage:
+          type: number
+          enum: [1, 1.5, 2]
+        holdHours:
+          type: integer
+          minimum: 8
+          maximum: 168
+          multipleOf: 8
+        note:
+          type: [string, "null"]
+          maxLength: 140
+        createdAt:
+          type: string
+          format: date-time
+
+    PaperOutcome:
+      type: object
+      description: Hasil satu tiket paper.
+      required: [id, ticketId, status, note, openedAt, closedAt, realizedFundingUsd, realizedPnlUsd, updatedAt]
+      properties:
+        id:
+          type: string
+        ticketId:
+          type: string
+        status:
+          type: string
+          enum: [open, closed]
+        note:
+          type: [string, "null"]
+        openedAt:
+          type: string
+          format: date-time
+        closedAt:
+          type: [string, "null"]
+          format: date-time
+        realizedFundingUsd:
+          type: [number, "null"]
+        realizedPnlUsd:
+          type: [number, "null"]
+        updatedAt:
+          type: string
+          format: date-time
+
+    DaftarTiket:
+      type: object
+      description: Badan 200 untuk daftar tiket paper.
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaperTicket"
+        meta:
+          type: object
+          required: [halaman, batas, total]
+          properties:
+            halaman:
+              type: integer
+            batas:
+              type: integer
+            total:
+              type: integer
+
+    Problem:
+      type: object
+      description: Problem Details (RFC 9457).
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          default: about:blank
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+
+  responses:
+    Problem:
+      description: Galat dalam format Problem Details (RFC 9457)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
